@@ -1,0 +1,64 @@
+<app-auth-page-layout>
+  <div class="flex w-full flex-1 flex-col lg:w-1/2">
+    <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
+      <img class="mb-8 dark:hidden lg:hidden" src="/images/logo/logo_obm.svg" alt="OBM" width="180" height="40" />
+      <img class="mb-8 hidden dark:block dark:lg:hidden" src="/images/logo/logo-dark_obm.svg" alt="OBM" width="180" height="40" />
+
+      <h1 class="mb-2 text-title-sm font-semibold text-gray-800 sm:text-2xl dark:text-white/90">Connexion</h1>
+      <p class="mb-8 text-sm text-gray-500 dark:text-gray-400">Accédez au système de gestion du secteur minier.</p>
+
+      @if (modeDemo) {
+        <div class="mb-6 flex gap-3 rounded-xl border border-blue-light-200 bg-blue-light-50 p-4 text-sm text-blue-light-700 dark:border-blue-light-500/30 dark:bg-blue-light-500/10 dark:text-blue-light-400">
+          <app-icone nom="info" class="size-5" />
+          <p><strong>Mode démonstration</strong> : la connexion n'existe pas encore côté serveur. Saisissez n'importe quel identifiant et mot de passe.</p>
+        </div>
+      }
+
+      @if (erreur()) {
+        <div class="mb-6 rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700 dark:bg-error-500/15 dark:text-error-400" role="alert">{{ erreur() }}</div>
+      }
+
+      <form (ngSubmit)="connexion()" class="space-y-5">
+        <div>
+          <label for="identifiant" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Nom d'utilisateur ou e-mail <span class="text-error-500">*</span></label>
+          <input id="identifiant" name="identifiant" type="text" autocomplete="username" [(ngModel)]="identifiant"
+                 class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+        </div>
+
+        <div>
+          <label for="motDePasse" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Mot de passe <span class="text-error-500">*</span></label>
+          <div class="relative">
+            <input id="motDePasse" name="motDePasse" [type]="voirMotDePasse() ? 'text' : 'password'" autocomplete="current-password" [(ngModel)]="motDePasse"
+                   class="h-11 w-full rounded-lg border border-gray-300 bg-transparent ps-4 pe-12 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+            <button type="button" (click)="voirMotDePasse.set(!voirMotDePasse())" [attr.aria-label]="voirMotDePasse() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+                    class="absolute end-3 top-1/2 -translate-y-1/2 text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400">
+              {{ voirMotDePasse() ? 'Masquer' : 'Afficher' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-400">
+            <input type="checkbox" name="seSouvenir" [(ngModel)]="seSouvenir" class="size-4 rounded border-gray-300 accent-brand-500" />
+            Rester connecté
+          </label>
+          <a routerLink="/mot-de-passe-oublie" class="text-sm text-brand-500 hover:text-brand-600 dark:text-brand-400">Mot de passe oublié ?</a>
+        </div>
+
+        <button type="submit" [disabled]="envoi()"
+                class="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-500 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 disabled:opacity-60">
+          @if (envoi()) {
+            <span class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white"></span>
+            Connexion...
+          } @else {
+            Se connecter
+          }
+        </button>
+      </form>
+
+      <p class="mt-8 text-center text-xs text-gray-400">
+        Un compte vous est créé par l'administrateur de votre institution.
+      </p>
+    </div>
+  </div>
+</app-auth-page-layout>

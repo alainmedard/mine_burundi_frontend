@@ -1,0 +1,130 @@
+<div class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+  <!-- Barre d'outils : recherche + boutons de la page + export -->
+  <div class="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
+    <div class="relative w-full sm:max-w-xs">
+      <app-icone nom="recherche" class="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+      <input
+        type="search"
+        [ngModel]="recherche()"
+        (ngModelChange)="recherche.set($event)"
+        [placeholder]="placeholderRecherche()"
+        aria-label="Rechercher dans le tableau"
+        class="h-10 w-full rounded-lg border border-gray-300 bg-transparent ps-9 pe-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:text-white/90 dark:placeholder:text-white/30"
+      />
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <ng-content select="[outils]" />
+      <button
+        type="button"
+        (click)="exporter()"
+        [disabled]="triees().length === 0"
+        class="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+      >
+        <app-icone nom="telecharger" class="size-4" />
+        Exporter
+      </button>
+    </div>
+  </div>
+
+  <div class="max-w-full overflow-x-auto custom-scrollbar">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 dark:bg-white/[0.02]">
+        <tr class="border-b border-gray-200 dark:border-gray-800">
+          @for (col of colonnes(); track col.cle) {
+            <th scope="col" class="px-4 py-3 font-medium whitespace-nowrap text-gray-500 dark:text-gray-400" [class]="classeAlignement(col)">
+              @if (col.triable !== false) {
+                <button type="button" (click)="trier(col)" class="inline-flex items-center gap-1 hover:text-gray-800 dark:hover:text-white/90">
+                  {{ col.titre }}
+                  <span class="text-xs" [class.opacity-30]="tri()?.cle !== col.cle">
+                    {{ tri()?.cle === col.cle && tri()?.sens === 'desc' ? '▼' : '▲' }}
+                  </span>
+                </button>
+              } @else {
+                {{ col.titre }}
+              }
+            </th>
+          }
+          @if (actions()) {
+            <th scope="col" class="px-4 py-3 text-end font-medium text-gray-500 dark:text-gray-400">Actions</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @if (chargement()) {
+          @for (s of squelette; track s) {
+            <tr class="border-b border-gray-100 dark:border-gray-800">
+              @for (col of colonnes(); track col.cle) {
+                <td class="px-4 py-3.5"><div class="h-4 w-3/4 animate-pulse rounded bg-gray-100 dark:bg-white/5"></div></td>
+              }
+              @if (actions()) {
+                <td class="px-4 py-3.5"></td>
+              }
+            </tr>
+          }
+        } @else {
+          @for (ligne of lignesPage(); track identifiant()(ligne)) {
+            <tr class="border-b border-gray-100 text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-white/[0.02]">
+              @for (col of colonnes(); track col.cle) {
+                <td class="px-4 py-3 align-middle" [class]="classeAlignement(col)">
+                  @if (templatesCellules().get(col.cle); as tpl) {
+                    <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: ligne }" />
+                  } @else {
+                    {{ formater(ligne, col) }}
+                  }
+                </td>
+              }
+              @if (actions(); as a) {
+                <td class="px-4 py-2 text-end whitespace-nowrap">
+                  <ng-container [ngTemplateOutlet]="a.template" [ngTemplateOutletContext]="{ $implicit: ligne }" />
+                </td>
+              }
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Aucune ligne : message hors du tableau (reste visible sur mobile) -->
+  @if (!chargement() && lignesPage().length === 0) {
+    <div class="flex flex-col items-center gap-2 border-b border-gray-100 px-4 py-12 text-center text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">
+      <app-icone nom="stock" class="size-10 text-gray-300 dark:text-gray-600" />
+      <p>{{ recherche() ? 'Aucun résultat pour « ' + recherche() + ' ».' : texteVide() }}</p>
+    </div>
+  }
+
+  <!-- Pagination -->
+  <div class="flex flex-col items-center justify-between gap-3 p-4 text-sm text-gray-500 sm:flex-row dark:text-gray-400">
+    <div class="flex items-center gap-2">
+      <span>Lignes par page</span>
+      <select
+        [ngModel]="taille()"
+        (ngModelChange)="changerTaille($event)"
+        aria-label="Lignes par page"
+        class="h-9 rounded-lg border border-gray-300 bg-transparent px-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+      >
+        @for (t of taillesPage(); track t) {
+          <option [ngValue]="t">{{ t }}</option>
+        }
+      </select>
+      <span class="ms-2">{{ resume() }}</span>
+    </div>
+    <nav class="flex items-center gap-1" aria-label="Pagination">
+      <button type="button" (click)="allerA(page() - 1)" [disabled]="page() === 1" aria-label="Page précédente"
+              class="flex size-9 items-center justify-center rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:hover:bg-white/5">
+        <app-icone nom="chevronDroite" class="size-4 rotate-180 rtl:rotate-0" />
+      </button>
+      @for (p of pagesVisibles(); track $index) {
+        <button type="button" (click)="allerA(p)" [disabled]="p === '…'"
+                class="flex size-9 items-center justify-center rounded-lg"
+                [class]="p === page() ? 'bg-brand-500 text-white' : 'hover:bg-gray-100 dark:hover:bg-white/5'">
+          {{ p }}
+        </button>
+      }
+      <button type="button" (click)="allerA(page() + 1)" [disabled]="page() === nbPages()" aria-label="Page suivante"
+              class="flex size-9 items-center justify-center rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:hover:bg-white/5">
+        <app-icone nom="chevronDroite" class="size-4 rtl:rotate-180" />
+      </button>
+    </nav>
+  </div>
+</div>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>SNGMC— Système National de gestion des mines et carrières</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Office Burundais des Mines — gestion du secteur minier">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <script>
+    // Applique le thème et la couleur avant l'affichage (évite un flash blanc)
+    (function () {
+      try {
+        var t = localStorage.getItem('theme-mode');
+        var sombre = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+        if (sombre) document.documentElement.classList.add('dark');
+        var c = localStorage.getItem('obm.couleurPrincipale');
+        if (c && c !== 'militaire') document.documentElement.setAttribute('data-brand', c);
+        if (localStorage.getItem('dir') === 'rtl') document.documentElement.setAttribute('dir', 'rtl');
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>

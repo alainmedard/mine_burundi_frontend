@@ -1,0 +1,149 @@
+<!-- Bienvenue -->
+<div class="relative mb-6 overflow-hidden rounded-2xl bg-brand-500 p-6 text-white sm:p-8">
+  <div class="absolute -end-10 -top-16 size-56 rounded-full bg-white/10"></div>
+  <div class="absolute end-24 -bottom-20 size-40 rounded-full bg-white/10"></div>
+  <div class="relative">
+    <p class="text-sm text-white/80 first-letter:uppercase">{{ aujourdhui }}</p>
+    <h1 class="mt-1 text-2xl font-semibold sm:text-3xl">{{ salutation }}, {{ auth.user()?.fullname }}</h1>
+    <p class="mt-2 text-white/80">{{ auth.user()?.institution?.nom }} — voici la situation du secteur minier.</p>
+  </div>
+</div>
+
+@if (serveurInjoignable()) {
+  <div class="mb-6 flex items-start gap-3 rounded-xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-400" role="alert">
+    <app-icone nom="alerte" class="size-5" />
+    <p>Le serveur ne répond pas (http://localhost:8080). Les chiffres ci-dessous seront à jour dès que le backend sera démarré.</p>
+  </div>
+}
+
+<!-- Chiffres clés -->
+<div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  @for (k of kpis(); track k.titre) {
+    <a [routerLink]="k.lien" class="group rounded-2xl border border-gray-200 bg-white p-5 transition-shadow hover:shadow-theme-md dark:border-gray-800 dark:bg-white/[0.03]">
+      <div class="flex items-start justify-between">
+        <div class="flex size-12 items-center justify-center rounded-xl" [class]="k.couleur">
+          <app-icone [nom]="k.icone" class="size-6" />
+        </div>
+        <app-icone nom="chevronDroite" class="size-4 text-gray-300 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 dark:text-gray-600" />
+      </div>
+      <p class="mt-5 text-sm text-gray-500 dark:text-gray-400">{{ k.titre }}</p>
+      @if (chargement()) {
+        <div class="mt-2 h-8 w-24 animate-pulse rounded bg-gray-100 dark:bg-white/5"></div>
+      } @else {
+        <p class="mt-1 text-title-sm font-bold text-gray-800 sm:text-2xl dark:text-white/90">
+          {{ k.valeur | number: '1.0-0' : 'fr' }} @if (k.unite) { <span class="text-base font-medium text-gray-400">{{ k.unite }}</span> }
+        </p>
+      }
+      <p class="mt-1 text-xs text-gray-400">{{ k.detail }}</p>
+    </a>
+  }
+</div>
+
+<!-- Graphiques -->
+<div class="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+  <div class="rounded-2xl border border-gray-200 bg-white p-5 xl:col-span-2 dark:border-gray-800 dark:bg-white/[0.03]">
+    <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Évolution des stocks</h2>
+    <p class="text-sm text-gray-500 dark:text-gray-400">Quantités traitées et reçues sur les 12 derniers mois</p>
+    @if (!chargement()) {
+      <div class="-ms-3 mt-2">
+        <apx-chart
+          [series]="graphiqueEvolution().series!"
+          [chart]="graphiqueEvolution().chart!"
+          [xaxis]="graphiqueEvolution().xaxis!"
+          [yaxis]="graphiqueEvolution().yaxis!"
+          [colors]="graphiqueEvolution().colors!"
+          [stroke]="graphiqueEvolution().stroke!"
+          [fill]="graphiqueEvolution().fill!"
+          [dataLabels]="graphiqueEvolution().dataLabels!"
+          [legend]="graphiqueEvolution().legend!"
+          [grid]="graphiqueEvolution().grid!"
+          [tooltip]="graphiqueEvolution().tooltip!"
+          [theme]="graphiqueEvolution().theme!"
+        />
+      </div>
+    } @else {
+      <div class="mt-4 h-[300px] animate-pulse rounded-xl bg-gray-100 dark:bg-white/5"></div>
+    }
+  </div>
+
+  <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+    <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Stock traité par matériau</h2>
+    <p class="text-sm text-gray-500 dark:text-gray-400">Répartition en kg</p>
+    @if (chargement()) {
+      <div class="mx-auto mt-6 size-56 animate-pulse rounded-full bg-gray-100 dark:bg-white/5"></div>
+    } @else if (repartitionVide()) {
+      <div class="flex h-[300px] flex-col items-center justify-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+        <app-icone nom="statistiques" class="size-10 text-gray-300 dark:text-gray-600" />
+        Aucun traitement enregistré.
+      </div>
+    } @else {
+      <apx-chart
+        [series]="graphiqueRepartition().series!"
+        [chart]="graphiqueRepartition().chart!"
+        [labels]="graphiqueRepartition().labels!"
+        [colors]="graphiqueRepartition().colors!"
+        [legend]="graphiqueRepartition().legend!"
+        [dataLabels]="graphiqueRepartition().dataLabels!"
+        [stroke]="graphiqueRepartition().stroke!"
+        [plotOptions]="graphiqueRepartition().plotOptions!"
+        [tooltip]="graphiqueRepartition().tooltip!"
+        [theme]="graphiqueRepartition().theme!"
+      />
+    }
+  </div>
+</div>
+
+<!-- Dernières opérations + accès rapides -->
+<div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+  <div class="rounded-2xl border border-gray-200 bg-white xl:col-span-2 dark:border-gray-800 dark:bg-white/[0.03]">
+    <div class="flex items-center justify-between p-5">
+      <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Dernières opérations</h2>
+      <a routerLink="/stocks/non-traites" class="text-sm font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400">Voir les stocks</a>
+    </div>
+    <div class="max-w-full overflow-x-auto custom-scrollbar">
+      <table class="w-full text-sm">
+        <thead class="border-y border-gray-200 bg-gray-50 text-gray-500 dark:border-gray-800 dark:bg-white/[0.02] dark:text-gray-400">
+          <tr>
+            <th class="px-5 py-3 text-start font-medium">Opération</th>
+            <th class="px-5 py-3 text-start font-medium">Date</th>
+            <th class="px-5 py-3 text-start font-medium">Détail</th>
+            <th class="px-5 py-3 text-end font-medium">Quantité</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (op of dernieresOperations(); track $index) {
+            <tr class="border-b border-gray-100 text-gray-700 last:border-0 dark:border-gray-800 dark:text-gray-300">
+              <td class="px-5 py-3">
+                <span class="rounded-full px-2.5 py-1 text-xs font-medium"
+                      [class]="op.type === 'Traitement' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'bg-blue-light-50 text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-400'">
+                  {{ op.type }}
+                </span>
+              </td>
+              <td class="px-5 py-3">{{ formatDate(op.date) }}</td>
+              <td class="px-5 py-3">{{ op.detail }}</td>
+              <td class="px-5 py-3 text-end font-medium">{{ op.quantiteKg | number: '1.0-2' : 'fr' }} kg</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="px-5 py-10 text-center text-gray-500 dark:text-gray-400">
+                {{ chargement() ? 'Chargement...' : 'Aucune opération enregistrée.' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+    <h2 class="mb-4 text-lg font-semibold text-gray-800 dark:text-white/90">Accès rapides</h2>
+    <div class="grid grid-cols-2 gap-3">
+      @for (r of raccourcis(); track r.route) {
+        <a [routerLink]="r.route" class="flex flex-col items-center gap-2 rounded-xl border border-gray-200 p-4 text-center text-sm text-gray-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-600 dark:border-gray-800 dark:text-gray-300 dark:hover:border-brand-500/40 dark:hover:bg-brand-500/10 dark:hover:text-brand-400">
+          <app-icone [nom]="r.icone" class="size-6" />
+          {{ r.titre }}
+        </a>
+      }
+    </div>
+  </div>
+</div>

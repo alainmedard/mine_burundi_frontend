@@ -1,0 +1,201 @@
+<!-- ===== 1. En-tête + tableau (recherche, tri, pagination, export) ===== -->
+<app-page-header titre="Stocks non traités" [chemin]="['Opérations', 'Stocks']" sousTitre="Réceptions de minerais avant traitement.">
+  <button actions type="button" (click)="ouvrirFormulaire()"
+          class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600">
+    <app-icone nom="plus" class="size-5" /> Nouvelle réception
+  </button>
+</app-page-header>
+
+<app-data-table [donnees]="stocks" [colonnes]="colonnes" [chargement]="chargement" nomExport="stocks-non-traites"
+                texteVide="Aucun stock non traité." placeholderRecherche="Rechercher un lot, un site, une société...">
+  <ng-template appCellule="dateReception" let-s>
+    <div>{{ s.dateReception | date: 'dd/MM/yyyy' }}</div>
+    @if (s.comptoirId) {
+      <div class="text-xs text-gray-500 dark:text-gray-400">Comptoir n° {{ s.comptoirId }}</div>
+    }
+  </ng-template>
+  <ng-template appCellule="provenance" let-s>
+    <div class="font-medium text-gray-800 dark:text-white/90">{{ nomSite(s.provenanceSiteId) || '—' }}</div>
+    <div class="text-xs text-gray-500 dark:text-gray-400">{{ nomSociete(s.provenanceSocieteId) }}</div>
+  </ng-template>
+  <ng-template appCellule="lot" let-s>
+    <div>{{ s.numeroLot || '—' }}</div>
+    <div class="text-xs text-gray-500 dark:text-gray-400">
+      {{ s.serieTag }} {{ s.numeroTag }}
+      @if (s.nombreTagsReel !== null) { ({{ s.nombreTagsReel }} tags) }
+    </div>
+  </ng-template>
+  <ng-template appCellule="quantite" let-s>
+    <span class="font-medium">{{ s.quantite | number: '1.0-2' }}</span> {{ s.uniteMesure }}
+  </ng-template>
+  <ng-template appCellule="qualite" let-s>
+    <div>{{ s.qualite }}</div>
+    @if (s.prixAchat !== null) {
+      <div class="text-xs text-gray-500 dark:text-gray-400">{{ s.prixAchat | number: '1.0-2' }} {{ s.devise }}</div>
+    }
+  </ng-template>
+  <ng-template appCellule="status" let-s>
+    <span class="rounded-full px-2.5 py-1 text-xs font-medium" [class]="classeStatut(s.status)">{{ s.status }}</span>
+  </ng-template>
+  <ng-template appActions let-s>
+    <button type="button" (click)="ouvrirModification(s)" title="Modifier" aria-label="Modifier"
+            class="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-brand-500 dark:text-gray-400 dark:hover:bg-white/5">
+      <app-icone nom="crayon" class="size-[18px]" />
+    </button>
+  </ng-template>
+</app-data-table>
+
+<!-- ===== 2. Formulaire (fenêtre) ===== -->
+@if (afficherFormulaire) {
+  <div class="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
+    <form
+      (ngSubmit)="enregistrer()"
+      class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 dark:bg-gray-900"
+    >
+      <h3 class="mb-4 text-lg font-semibold text-gray-800 dark:text-white/90">
+        @if (idEnModification === null) { Nouvelle réception } @else { Modifier la réception }
+      </h3>
+
+      @if (erreur) {
+        <div class="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-700 dark:bg-error-500/15 dark:text-error-400">{{ erreur }}</div>
+      }
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Date de réception *</label>
+          <input type="date" name="dateReception" [(ngModel)]="nouveau.dateReception" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Quantité *</label>
+          <input type="number" name="quantite" step="0.01" min="0.01" [(ngModel)]="nouveau.quantite" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Unité de mesure</label>
+          <input type="text" name="uniteMesure" list="liste-unites-snt" maxlength="50" [(ngModel)]="nouveau.uniteMesure" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+          <datalist id="liste-unites-snt">
+            @for (x of unites; track x) {
+              <option [value]="x"></option>
+            }
+          </datalist>
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Site de provenance</label>
+          <select name="provenanceSiteId" [(ngModel)]="nouveau.provenanceSiteId" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+            <option [ngValue]="null">— Aucun —</option>
+            @for (si of sites; track si.id) {
+              <option [ngValue]="si.id">{{ si.nomSite }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Société de provenance</label>
+          <select name="provenanceSocieteId" [(ngModel)]="nouveau.provenanceSocieteId" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+            <option [ngValue]="null">— Aucune —</option>
+            @for (so of societes; track so.id) {
+              <option [ngValue]="so.id">{{ so.nom }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Comptoir (ID)</label>
+          <input type="number" name="comptoirId" [(ngModel)]="nouveau.comptoirId" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Matériau (ID)</label>
+          <input type="number" name="materiauId" [(ngModel)]="nouveau.materiauId" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Extrait d'origine (ID)</label>
+          <input type="number" name="extraitOriginalId" [(ngModel)]="nouveau.extraitOriginalId" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Numéro de lot</label>
+          <input type="text" name="numeroLot" maxlength="100" [(ngModel)]="nouveau.numeroLot" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Numéro de série</label>
+          <input type="text" name="numeroSerie" maxlength="50" [(ngModel)]="nouveau.numeroSerie" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Numéro du tag</label>
+          <input type="text" name="numeroTag" maxlength="50" [(ngModel)]="nouveau.numeroTag" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Série du tag</label>
+          <input type="text" name="serieTag" maxlength="50" [(ngModel)]="nouveau.serieTag" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Nombre de tags réel</label>
+          <input type="number" name="nombreTagsReel" min="0" [(ngModel)]="nouveau.nombreTagsReel" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Qualité</label>
+          <input type="text" name="qualite" maxlength="100" [(ngModel)]="nouveau.qualite" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Prix d'achat</label>
+          <input type="number" name="prixAchat" step="0.01" min="0" [(ngModel)]="nouveau.prixAchat" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Devise</label>
+          <input type="text" name="devise" list="liste-devises-snt" maxlength="10" [(ngModel)]="nouveau.devise" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white" />
+          <datalist id="liste-devises-snt">
+            @for (x of devises; track x) {
+              <option [value]="x"></option>
+            }
+          </datalist>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Statut</label>
+          <select name="status" [(ngModel)]="nouveau.status" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+            @for (st of statuts; track st) {
+              <option [value]="st">{{ st }}</option>
+            }
+          </select>
+        </div>
+
+        @if (idEnModification === null) {
+          <div>
+            <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Enregistré par *</label>
+            <select name="createdBy" [(ngModel)]="nouveau.createdBy" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+              <option [ngValue]="null" disabled>Choisir un utilisateur</option>
+              @for (u of utilisateurs; track u.id) {
+                <option [ngValue]="u.id">{{ u.prenom }} {{ u.nom }}</option>
+              }
+            </select>
+          </div>
+        } @else {
+          <div>
+            <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Créé par</label>
+            <p class="px-3 py-2 text-sm text-gray-800 dark:text-white/90">{{ nomUtilisateur(nouveau.createdBy) }}</p>
+          </div>
+        }
+      </div>
+
+      <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400 mt-4">Observations</label>
+      <textarea
+        name="observations"
+        rows="3"
+        [(ngModel)]="nouveau.observations"
+        class="mb-6 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white"
+      ></textarea>
+
+      <div class="flex justify-end gap-3">
+        <button
+          type="button"
+          (click)="fermerFormulaire()"
+          class="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300"
+        >
+          Annuler
+        </button>
+        <button
+          type="submit"
+          class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+        >
+          Enregistrer
+        </button>
+      </div>
+    </form>
+  </div>
+}

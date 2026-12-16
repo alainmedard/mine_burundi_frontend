@@ -1,0 +1,115 @@
+<aside
+  class="fixed top-0 start-0 z-50 flex h-screen flex-col border-e border-gray-200 bg-white transition-all duration-300 ease-in-out dark:border-gray-800 dark:bg-gray-900"
+  [class]="(large() ? 'w-[290px]' : 'w-[90px]') + ' ' + (mobileOuvert() ? 'translate-x-0' : 'max-xl:-translate-x-full max-xl:rtl:translate-x-full')"
+  (mouseenter)="survol(true)"
+  (mouseleave)="survol(false)"
+  aria-label="Menu principal"
+>
+  <!-- Logo -->
+  <div class="flex h-[76px] shrink-0 items-center px-5" [ngClass]="{ 'xl:justify-center': !large() }">
+    <a routerLink="/" class="flex items-center gap-3">
+      @if (large()) {
+        <img class="dark:hidden" src="/images/logo/logo_obm.svg" alt="SNGMC" width="150" height="40" />
+        <img class="hidden dark:block" src="/images/logo/logo_darkmode.png" alt="SNGMC" width="150" height="40" />
+      } @else {
+        <img src="/images/logo/logo-icon_obm.svg" alt="OBM" width="32" height="32" />
+      }
+    </a>
+  </div>
+
+  <!-- Navigation -->
+  <nav class="no-scrollbar flex-1 overflow-y-auto px-4 pb-6">
+    @for (section of sections(); track section.titre) {
+      <div class="mt-4 first:mt-0">
+        <h2 class="mb-2 flex h-5 items-center px-3 text-xs font-medium tracking-wider text-gray-400 uppercase" [ngClass]="{ 'xl:justify-center': !large() }">
+          @if (large()) {
+            {{ section.titre }}
+          } @else {
+            <span class="h-px w-6 bg-gray-200 dark:bg-gray-700"></span>
+          }
+        </h2>
+
+        <ul class="flex flex-col gap-1">
+          @for (item of section.items; track item.id) {
+            <li>
+              @if (item.enfants) {
+                <!-- Groupe avec sous-pages -->
+                <button
+                  type="button"
+                  (click)="basculer(item)"
+                  class="menu-item group"
+                  [ngClass]="{ 'menu-item-active': groupeActif(item), 'menu-item-inactive': !groupeActif(item), 'xl:justify-center': !large() }"
+                  [attr.aria-expanded]="estOuvert(item)"
+                  [attr.title]="large() ? null : item.titre"
+                >
+                  @if (item.icone) {
+                    <app-icone [nom]="item.icone" class="size-6" [class]="groupeActif(item) ? 'menu-item-icon-active' : 'menu-item-icon-inactive'" />
+                  }
+                  @if (large()) {
+                    <span class="flex-1 truncate text-start">{{ item.titre }}</span>
+                    <app-icone nom="chevronBas" class="size-4 transition-transform duration-200" [class.rotate-180]="estOuvert(item)" />
+                  }
+                </button>
+
+                @if (large()) {
+                  <div class="grid transition-[grid-template-rows] duration-300" [class]="estOuvert(item) ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'">
+                    <ul class="ms-9 flex flex-col gap-1 overflow-hidden" [class.mt-1]="estOuvert(item)">
+                      @for (enfant of item.enfants; track enfant.id) {
+                        <li>
+                          <a
+                            [routerLink]="'/' + enfant.route"
+                            routerLinkActive="menu-dropdown-item-active"
+                            #rla="routerLinkActive"
+                            [class.menu-dropdown-item-inactive]="!rla.isActive"
+                            class="menu-dropdown-item"
+                            (click)="fermerMobile()"
+                          >
+                            {{ enfant.titre }}
+                          </a>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                }
+              } @else if (item.route) {
+                <!-- Page simple -->
+                <a
+                  [routerLink]="'/' + item.route"
+                  routerLinkActive="menu-item-active"
+                  #rla="routerLinkActive"
+                  [class.menu-item-inactive]="!rla.isActive"
+                  class="menu-item group"
+                  [ngClass]="{ 'xl:justify-center': !large() }"
+                  [attr.title]="large() ? null : item.titre"
+                  (click)="fermerMobile()"
+                >
+                  @if (item.icone) {
+                    <app-icone [nom]="item.icone" class="size-6" [class]="rla.isActive ? 'menu-item-icon-active' : 'menu-item-icon-inactive'" />
+                  }
+                  @if (large()) {
+                    <span class="truncate">{{ item.titre }}</span>
+                  }
+                </a>
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </nav>
+
+  <!-- Utilisateur connecté -->
+  @if (auth.user(); as u) {
+    <div class="shrink-0 border-t border-gray-200 p-4 dark:border-gray-800">
+      <a routerLink="/profil" class="flex items-center gap-3 rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-white/5" [ngClass]="{ 'xl:justify-center': !large() }" (click)="fermerMobile()">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-500 text-sm font-semibold text-white">{{ auth.initiales() }}</span>
+        @if (large()) {
+          <span class="min-w-0">
+            <span class="block truncate text-sm font-medium text-gray-800 dark:text-white/90">{{ u.fullname }}</span>
+            <span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ u.institution.nom }}</span>
+          </span>
+        }
+      </a>
+    </div>
+  }
+</aside>

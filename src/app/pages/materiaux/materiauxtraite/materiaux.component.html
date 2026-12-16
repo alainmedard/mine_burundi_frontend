@@ -1,0 +1,257 @@
+<p>materiaux works!</p>
+<div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+  <div class="mb-5 flex items-center justify-between">
+    <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Matériaux extraits</h2>
+    <button
+      type="button"
+      (click)="ouvrirFormulaire()"
+      class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+    >
+      + Ajouter une extraction
+    </button>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-sm">
+      <thead class="border-b border-gray-200 text-gray-500 dark:border-gray-800">
+        <tr>
+          <th class="px-4 py-3">Date</th>
+          <th class="px-4 py-3">Matériau</th>
+          <th class="px-4 py-3">Quantité</th>
+          <th class="px-4 py-3">Site / Société</th>
+          <th class="px-4 py-3">Enregistré par</th>
+          <th class="px-4 py-3">Statut</th>
+          <th class="px-4 py-3">Destination</th>
+          <th class="px-4 py-3 text-right">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (m of materiaux; track m.id) {
+          <tr class="border-b border-gray-100 dark:border-gray-800">
+            <td class="px-4 py-3">{{ m.dateExtraction | date: 'dd/MM/yyyy' }}</td>
+            <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">{{ m.typeMateriau }}</td>
+            <td class="px-4 py-3">{{ m.quantite | number: '1.0-3' }} {{ m.uniteMesure }}</td>
+            <td class="px-4 py-3">
+              <div>{{ nomSite(m.siteMiniere) }}</div>
+              <div class="text-xs text-gray-500">{{ nomSociete(m.societeId) }}</div>
+            </td>
+            <td class="px-4 py-3">{{ nomUtilisateur(m.userId) }}</td>
+            <td class="px-4 py-3">
+              <span class="rounded-full px-2 py-1 text-xs" [class]="classeStatut(m.status)">
+                {{ m.status }}
+              </span>
+            </td>
+            <td class="px-4 py-3">
+              <div>{{ nomSite(m.siteDestination) }}</div>
+              <div class="text-xs text-gray-500">{{ nomSociete(m.societeDestination) }}</div>
+            </td>
+            <td class="px-4 py-3">
+              <div class="flex justify-end gap-2">
+                <button
+                  type="button"
+                  (click)="ouvrirModification(m)"
+                  title="Modifier"
+                  aria-label="Modifier"
+                  class="rounded-lg p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-white/5"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+                </button>
+                <button
+                  type="button"
+                  (click)="supprimer(m)"
+                  title="Supprimer"
+                  aria-label="Supprimer"
+                  class="rounded-lg p-2 text-red-600 hover:bg-red-50 dark:hover:bg-white/5"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="8" class="px-4 py-6 text-center text-gray-500">Aucune extraction enregistrée.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if (afficherFormulaire) {
+  <div class="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
+    <form
+      (ngSubmit)="enregistrer()"
+      class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 dark:bg-gray-900"
+    >
+      <h3 class="mb-4 text-lg font-semibold text-gray-800 dark:text-white/90">
+        @if (idEnModification === null) { Nouvelle extraction } @else { Modifier l'extraction }
+      </h3>
+
+      @if (erreur) {
+        <div class="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ erreur }}</div>
+      }
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Type de matériau *</label>
+          <input
+            type="text"
+            name="typeMateriau"
+            list="liste-types"
+            [(ngModel)]="nouveau.typeMateriau"
+            maxlength="100"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white"
+          />
+          <datalist id="liste-types">
+            @for (t of types; track t) {
+              <option [value]="t"></option>
+            }
+          </datalist>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Date d'extraction *</label>
+          <input
+            type="date"
+            name="dateExtraction"
+            [(ngModel)]="nouveau.dateExtraction"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white"
+          />
+        </div>
+
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Quantité *</label>
+          <input
+            type="number"
+            step="any"
+            min="0"
+            name="quantite"
+            [(ngModel)]="nouveau.quantite"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white"
+          />
+        </div>
+
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Unité de mesure</label>
+          <input
+            type="text"
+            name="uniteMesure"
+            list="liste-unites"
+            [(ngModel)]="nouveau.uniteMesure"
+            maxlength="50"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white"
+          />
+          <datalist id="liste-unites">
+            @for (u of unites; track u) {
+              <option [value]="u"></option>
+            }
+          </datalist>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Site minier *</label>
+          <select
+            name="siteMiniere"
+            [(ngModel)]="nouveau.siteMiniere"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+          >
+            <option [ngValue]="null" disabled>Choisir un site</option>
+            @for (s of sites; track s.id) {
+              <option [ngValue]="s.id">{{ s.nomSite }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Société minière *</label>
+          <select
+            name="societeId"
+            [(ngModel)]="nouveau.societeId"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+          >
+            <option [ngValue]="null" disabled>Choisir une société</option>
+            @for (s of societes; track s.id) {
+              <option [ngValue]="s.id">{{ s.nom }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Enregistré par *</label>
+          <select
+            name="userId"
+            [(ngModel)]="nouveau.userId"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+          >
+            <option [ngValue]="null" disabled>Choisir un utilisateur</option>
+            @for (u of utilisateurs; track u.id) {
+              <option [ngValue]="u.id">{{ u.prenom }} {{ u.nom }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Statut *</label>
+          <input
+            type="text"
+            name="status"
+            list="liste-statuts"
+            [(ngModel)]="nouveau.status"
+            maxlength="50"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent dark:text-white"
+          />
+          <datalist id="liste-statuts">
+            @for (st of statuts; track st) {
+              <option [value]="st"></option>
+            }
+          </datalist>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Site de destination</label>
+          <select
+            name="siteDestination"
+            [(ngModel)]="nouveau.siteDestination"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+          >
+            <option [ngValue]="null">Aucun</option>
+            @for (s of sites; track s.id) {
+              <option [ngValue]="s.id">{{ s.nomSite }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Société de destination</label>
+          <select
+            name="societeDestination"
+            [(ngModel)]="nouveau.societeDestination"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+          >
+            <option [ngValue]="null">Aucune</option>
+            @for (s of societes; track s.id) {
+              <option [ngValue]="s.id">{{ s.nom }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end gap-3">
+        <button
+          type="button"
+          (click)="fermerFormulaire()"
+          class="rounded-lg border border-gray-300 px-4 py-2 text-sm dark:border-gray-700 dark:text-gray-300"
+        >
+          Annuler
+        </button>
+        <button
+          type="submit"
+          class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+        >
+          Enregistrer
+        </button>
+      </div>
+    </form>
+  </div>
+}

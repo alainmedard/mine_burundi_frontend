@@ -1,0 +1,150 @@
+<app-page-header titre="Mon profil" [chemin]="['Compte']" />
+
+@if (auth.user(); as u) {
+  <!-- Carte d'identité -->
+  <div class="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+    <div class="h-28 bg-gradient-to-r from-brand-500 to-brand-700"></div>
+    <div class="flex flex-col gap-4 px-6 pb-6 sm:flex-row sm:items-start">
+      <div class="-mt-12 flex size-24 items-center justify-center rounded-full border-4 border-white bg-brand-500 text-3xl font-semibold text-white dark:border-gray-900">
+        {{ auth.initiales() }}
+      </div>
+      <div class="min-w-0 flex-1 sm:pt-4">
+        <h2 class="text-xl font-semibold text-gray-800 dark:text-white/90">{{ u.fullname }}</h2>
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ '@' + u.username }} · {{ u.institution.nom }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2 sm:pt-5">
+        @for (r of u.roles; track r) {
+          <span class="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">{{ r }}</span>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-4">
+    <!-- Onglets -->
+    <nav class="flex gap-2 overflow-x-auto lg:flex-col" aria-label="Sections du profil">
+      @for (o of onglets; track o.id) {
+        <button type="button" (click)="choisirOnglet(o.id)"
+                class="flex shrink-0 items-center gap-3 rounded-lg px-4 py-2.5 text-start text-sm font-medium"
+                [class]="onglet() === o.id ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'">
+          <app-icone [nom]="o.icone" class="size-5" /> {{ o.titre }}
+        </button>
+      }
+    </nav>
+
+    <div class="rounded-2xl border border-gray-200 bg-white p-6 lg:col-span-3 dark:border-gray-800 dark:bg-white/[0.03]">
+      @switch (onglet()) {
+        @case ('informations') {
+          <h3 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Informations personnelles</h3>
+          <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">Ces informations sont visibles par les administrateurs.</p>
+          @if (erreurInfos()) {
+            <div class="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-700 dark:bg-error-500/15 dark:text-error-400">{{ erreurInfos() }}</div>
+          }
+          <form (ngSubmit)="enregistrerInfos()" class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label for="fullname" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Nom complet *</label>
+              <input id="fullname" name="fullname" [(ngModel)]="form.fullname" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+            </div>
+            <div>
+              <label for="email" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">E-mail</label>
+              <input id="email" name="email" type="email" [(ngModel)]="form.email" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+            </div>
+            <div>
+              <label for="phone" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Téléphone</label>
+              <input id="phone" name="phoneNo" type="tel" [(ngModel)]="form.phoneNo" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+            </div>
+            <div>
+              <span class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Nom d'utilisateur</span>
+              <p class="flex h-11 items-center rounded-lg bg-gray-50 px-4 text-sm text-gray-500 dark:bg-white/5 dark:text-gray-400">{{ u.username }}</p>
+            </div>
+            <div>
+              <span class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">CNI</span>
+              <p class="flex h-11 items-center rounded-lg bg-gray-50 px-4 text-sm text-gray-500 dark:bg-white/5 dark:text-gray-400">{{ u.cni ?? 'Non renseignée' }}</p>
+            </div>
+            <div class="sm:col-span-2">
+              <span class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Institution</span>
+              <p class="flex h-11 items-center rounded-lg bg-gray-50 px-4 text-sm text-gray-500 dark:bg-white/5 dark:text-gray-400">{{ u.institution.nom }} ({{ u.institution.type }})</p>
+            </div>
+            <div class="flex justify-end sm:col-span-2">
+              <button type="submit" class="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600">Enregistrer</button>
+            </div>
+          </form>
+        }
+
+        @case ('securite') {
+          <h3 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Changer le mot de passe</h3>
+          <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">Choisissez un mot de passe que vous n'utilisez nulle part ailleurs.</p>
+          @if (erreurMdp()) {
+            <div class="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-700 dark:bg-error-500/15 dark:text-error-400">{{ erreurMdp() }}</div>
+          }
+          <form (ngSubmit)="changerMotDePasse()" class="max-w-md space-y-5">
+            <div>
+              <label for="actuel" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Mot de passe actuel</label>
+              <input id="actuel" name="actuel" type="password" autocomplete="current-password" [(ngModel)]="mdp.actuel" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+            </div>
+            <div>
+              <label for="nouveau" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Nouveau mot de passe</label>
+              <input id="nouveau" name="nouveau" type="password" autocomplete="new-password" [(ngModel)]="mdp.nouveau" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+              <ul class="mt-3 grid grid-cols-2 gap-1.5 text-xs">
+                @for (r of reglesMdp(); track r.texte) {
+                  <li class="flex items-center gap-1.5" [class]="r.ok ? 'text-success-600 dark:text-success-500' : 'text-gray-400'">
+                    <app-icone [nom]="r.ok ? 'succes' : 'erreur'" class="size-4" /> {{ r.texte }}
+                  </li>
+                }
+              </ul>
+            </div>
+            <div>
+              <label for="confirmation" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Confirmer le nouveau mot de passe</label>
+              <input id="confirmation" name="confirmation" type="password" autocomplete="new-password" [(ngModel)]="mdp.confirmation" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+            </div>
+            <button type="submit" class="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600">Modifier le mot de passe</button>
+          </form>
+        }
+
+        @case ('appareils') {
+          <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h3 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Appareils connectés</h3>
+              <p class="text-sm text-gray-500 dark:text-gray-400">Les appareils sur lesquels votre compte est ouvert.</p>
+            </div>
+            <button type="button" (click)="deconnecterPartout()" class="rounded-lg border border-error-300 px-4 py-2 text-sm font-medium text-error-600 hover:bg-error-50 dark:border-error-500/40 dark:text-error-400 dark:hover:bg-error-500/10">
+              Déconnecter tous les appareils
+            </button>
+          </div>
+          <ul class="divide-y divide-gray-100 rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+            <li class="flex items-center gap-4 p-4">
+              <div class="flex size-11 items-center justify-center rounded-full bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-300">
+                <app-icone [nom]="appareilActuel.mobile ? 'appareil' : 'ecran'" class="size-5" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-medium text-gray-800 dark:text-white/90">{{ appareilActuel.navigateur }} sur {{ appareilActuel.systeme }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Actif maintenant</p>
+              </div>
+              <span class="rounded-full bg-success-50 px-2.5 py-1 text-xs font-medium text-success-600 dark:bg-success-500/15 dark:text-success-500">Cet appareil</span>
+            </li>
+          </ul>
+          <p class="mt-4 text-xs text-gray-400">Les autres sessions s'afficheront ici quand l'API des sessions sera disponible.</p>
+        }
+
+        @case ('historique') {
+          <h3 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Historique du compte</h3>
+          <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">Les modifications apportées à votre compte.</p>
+          <ol class="relative space-y-6 border-s border-gray-200 ps-6 dark:border-gray-800">
+            @for (h of historique(); track h.date + h.type) {
+              <li class="relative">
+                <span class="absolute -start-[31px] top-1 size-3 rounded-full border-2 border-white bg-brand-500 dark:border-gray-900"></span>
+                <p class="text-sm font-medium text-gray-800 dark:text-white/90">{{ h.type }} modifié</p>
+                @if (h.type !== 'Mot de passe') {
+                  <p class="text-sm text-gray-500 dark:text-gray-400">« {{ h.ancien || 'vide' }} » → « {{ h.nouveau || 'vide' }} »</p>
+                }
+                <p class="text-xs text-gray-400">{{ h.date | date: 'dd/MM/yyyy à HH:mm' }}</p>
+              </li>
+            } @empty {
+              <li class="text-sm text-gray-500 dark:text-gray-400">Aucune modification pour le moment.</li>
+            }
+          </ol>
+        }
+      }
+    </div>
+  </div>
+}

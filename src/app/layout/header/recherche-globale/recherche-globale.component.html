@@ -1,0 +1,60 @@
+@if (recherche.ouverte()) {
+  <div class="fixed inset-0 z-[99999] flex items-start justify-center bg-gray-900/50 p-4 pt-[10vh] backdrop-blur-[2px]" (click)="recherche.fermer()">
+    <div role="dialog" aria-modal="true" aria-label="Recherche"
+         class="w-full max-w-xl overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xl dark:border-gray-800 dark:bg-gray-900"
+         (click)="$event.stopPropagation()">
+      <!-- Champ -->
+      <div class="flex items-center gap-3 border-b border-gray-200 px-4 dark:border-gray-800">
+        <app-icone nom="recherche" class="size-5 text-gray-400" />
+        <input
+          #champ
+          type="text"
+          [ngModel]="requete()"
+          (ngModelChange)="changerRequete($event)"
+          (keydown)="clavier($event)"
+          placeholder="Rechercher une page ou une action..."
+          aria-label="Rechercher"
+          class="h-14 flex-1 bg-transparent text-sm text-gray-800 placeholder:text-gray-400 focus:outline-hidden dark:text-white/90 dark:placeholder:text-white/30"
+        />
+        <kbd class="rounded-md border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-xs text-gray-500 dark:border-gray-700 dark:bg-white/5 dark:text-gray-400">Échap</kbd>
+      </div>
+
+      <!-- Résultats -->
+      <div class="custom-scrollbar max-h-[60vh] overflow-y-auto p-2">
+        @for (g of groupes(); track g.nom) {
+          <p class="px-3 pt-3 pb-1 text-xs font-medium tracking-wider text-gray-400 uppercase">{{ g.nom }}</p>
+          @for (x of g.items; track x.i) {
+            <button
+              type="button"
+              [id]="'resultat-' + x.i"
+              (click)="choisir(x.r)"
+              (mousemove)="selection.set(x.i)"
+              class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start"
+              [class]="selection() === x.i ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-gray-700 dark:text-gray-300'"
+            >
+              <app-icone [nom]="x.r.icone" class="size-5 opacity-70" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-medium">{{ x.r.titre }}</span>
+                <span class="block truncate text-xs opacity-70">{{ x.r.detail }}</span>
+              </span>
+              @if (selection() === x.i) {
+                <app-icone nom="entree" class="size-4 rtl:-scale-x-100" />
+              }
+            </button>
+          }
+        } @empty {
+          <div class="px-3 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+            Aucun résultat pour « {{ requete() }} ».
+          </div>
+        }
+      </div>
+
+      <!-- Aide clavier -->
+      <div class="flex items-center gap-4 border-t border-gray-200 px-4 py-2.5 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+        <span><kbd class="font-sans">↑</kbd> <kbd class="font-sans">↓</kbd> naviguer</span>
+        <span><kbd class="font-sans">Entrée</kbd> ouvrir</span>
+        <span class="ms-auto"><kbd class="font-sans">Ctrl</kbd> + <kbd class="font-sans">K</kbd> pour ouvrir partout</span>
+      </div>
+    </div>
+  </div>
+}

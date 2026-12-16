@@ -1,0 +1,15 @@
+<div class="min-h-screen xl:flex">
+  <app-sidebar />
+  <app-backdrop />
+  <div class="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out" [class]="marge()">
+    <app-header />
+    <main class="mx-auto w-full max-w-(--breakpoint-2xl) flex-1 p-4 md:p-6">
+      <router-outlet />
+    </main>
+    <footer class="px-4 py-4 text-center text-xs text-gray-400 md:px-6">
+      © {{ annee }} Office Burundais des Mines — Système de gestion du secteur minier
+    </footer>
+  </div>
+</div>
+<app-recherche-globale />
+<app-panneau-parametres />
