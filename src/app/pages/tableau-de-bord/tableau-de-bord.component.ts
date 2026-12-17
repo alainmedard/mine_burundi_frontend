@@ -1,40 +1,40 @@
 // ============================================================
-// Tableau de bord : chiffres clés, graphiques et dernières
-// opérations, calculés à partir des données de l'API.
+// Tableau de bord : chiffres clés et graphiques calculés à partir
+// du backend sngmc (institution-service, via l'api-gateway).
+// Les modules sans microservice (sites, stocks...) seront ajoutés
+// quand leur service existera.
 // ============================================================
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ApexOptions, NgApexchartsModule } from 'ng-apexcharts';
-import { catchError, forkJoin, Observable, of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { NomIcone } from '../../core/navigation/icones';
 import { permissionDe } from '../../core/navigation/navigation';
+import { ApiService } from '../../core/services/api.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { IconeComponent } from '../../shared/components/ui/icone/icone.component';
-import { SiteMinierService } from '../site-miniere/site-miniere.service';
-import { SocieteMiniereService } from '../societe-miniere/societe-miniere.service';
-import { StockNonTraiteService } from '../stock/stock-non-traite/stock-non-traite.service';
-import { StockTraiteService } from '../stock/stock-traite/stock-traite.service';
 
-interface Operation {
-  type: 'Traitement' | 'Réception';
-  date: string;
-  quantiteKg: number;
-  detail: string;
-  statut: string | null;
+interface Institution {
+  id: number;
+  institutionTypeId: number;
+  institutionTypeCode: string;
+  code: string;
+  name: string;
+  active: boolean;
+  createdAt: string | null;
 }
-
-/** Convertit une quantité en kg selon l'unité saisie */
-const enKg = (q: number | null | undefined, unite: string | null | undefined) => {
-  const u = (unite ?? 'kg').trim().toLowerCase();
-  const v = Number(q) || 0;
-  if (u.startsWith('t')) return v * 1000;
-  if (u === 'g') return v / 1000;
-  return v;
-};
+interface TypeInstitution {
+  id: number;
+  code: string;
+  name: string;
+}
+interface Agence {
+  id: number;
+  active: boolean;
+}
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
@@ -46,6 +46,7 @@ const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août'
 })
 export class TableauDeBordComponent {
   readonly auth = inject(AuthService);
+  private api = inject(ApiService);
   private theme = inject(ThemeService);
   private settings = inject(SettingsService);
   private sombre = toSignal(this.theme.isDarkMode$, { initialValue: false });
@@ -57,28 +58,17 @@ export class TableauDeBordComponent {
   readonly serveurInjoignable = signal(false);
 
   private donnees = signal({
-    sites: [] as { statutSite: string }[],
+    institutions: [] as Institution[],
+    types: [] as TypeInstitution[],
     societes: [] as unknown[],
-    traites: [] as { quantiteApresTraitement: number; uniteMesure: string; dateTraitement: string; typeMateriauTraite: string | null; status: string | null }[],
-    nonTraites: [] as { quantite: number; uniteMesure: string | null; dateReception: string; numeroLot: string | null; status: string | null }[],
+    comptoirs: [] as unknown[],
+    agences: [] as Agence[],
   });
 
-  constructor() {
-    let echecs = 0;
-    const sur = <T>(obs: Observable<T[]>) =>
-      obs.pipe(catchError(() => { echecs++; return of([] as T[]); }));
+  private versionCouleurs = signal(0);
 
-    forkJoin({
-      sites: sur(inject(SiteMinierService).getAll()),
-      societes: sur(inject(SocieteMiniereService).getAll()),
-      traites: sur(inject(StockTraiteService).getAll()),
-      nonTraites: sur(inject(StockNonTraiteService).getAll()),
-    })
-      .subscribe((d) => {
-        this.donnees.set(d);
-        this.serveurInjoignable.set(echecs === 4);
-        this.chargement.set(false);
-      });
+  constructor() {
+    void this.charger();
 
     // Couleurs des graphiques : suivent le thème et la couleur principale
     effect(() => {
@@ -88,23 +78,35 @@ export class TableauDeBordComponent {
     });
   }
 
-  private versionCouleurs = signal(0);
+  private async charger() {
+    let echecs = 0;
+    const sur = <T>(p: Promise<T[]>) => p.catch(() => { echecs++; return [] as T[]; });
+    const [institutions, types, societes, comptoirs, agences] = await Promise.all([
+      sur(this.api.liste<Institution>('/institutions')),
+      sur(this.api.liste<TypeInstitution>('/institution-types')),
+      sur(this.api.liste<unknown>('/companies')),
+      sur(this.api.liste<unknown>('/trading-houses')),
+      sur(this.api.liste<Agence>('/trading-agencies')),
+    ]);
+    this.donnees.set({ institutions, types, societes, comptoirs, agences });
+    this.serveurInjoignable.set(echecs === 5);
+    this.chargement.set(false);
+  }
 
   // --- Chiffres clés ---
-  readonly kpis = computed<{ titre: string; valeur: number; unite?: string; detail: string; icone: NomIcone; couleur: string; lien: string }[]>(() => {
+  readonly kpis = computed<{ titre: string; valeur: number; detail: string; icone: NomIcone; couleur: string; lien: string }[]>(() => {
     const d = this.donnees();
-    const actifs = d.sites.filter((s) => (s.statutSite ?? '').toLowerCase().startsWith('actif')).length;
-    const kgTraite = d.traites.reduce((t, s) => t + enKg(s.quantiteApresTraitement, s.uniteMesure), 0);
-    const kgNonTraite = d.nonTraites.reduce((t, s) => t + enKg(s.quantite, s.uniteMesure), 0);
+    const actives = d.institutions.filter((i) => i.active).length;
+    const agencesActives = d.agences.filter((a) => a.active).length;
     return [
-      { titre: 'Sites miniers', valeur: d.sites.length, detail: `${actifs} actif(s)`, icone: 'site', couleur: 'bg-brand-50 text-brand-500 dark:bg-brand-500/15', lien: '/sites/enregistrement' },
-      { titre: 'Sociétés minières', valeur: d.societes.length, detail: 'enregistrées', icone: 'institution', couleur: 'bg-success-50 text-success-600 dark:bg-success-500/15', lien: '/institutions/societes' },
-      { titre: 'Stock traité', valeur: kgTraite, unite: 'kg', detail: `${d.traites.length} traitement(s)`, icone: 'stock', couleur: 'bg-orange-50 text-orange-500 dark:bg-orange-500/15', lien: '/stocks/traites' },
-      { titre: 'Stock non traité', valeur: kgNonTraite, unite: 'kg', detail: `${d.nonTraites.length} réception(s)`, icone: 'minerai', couleur: 'bg-blue-light-50 text-blue-light-500 dark:bg-blue-light-500/15', lien: '/stocks/non-traites' },
+      { titre: 'Institutions', valeur: d.institutions.length, detail: `${actives} active(s)`, icone: 'institution', couleur: 'bg-brand-50 text-brand-500 dark:bg-brand-500/15', lien: '/institutions/liste' },
+      { titre: 'Sociétés minières', valeur: d.societes.length, detail: 'enregistrées', icone: 'pioche', couleur: 'bg-success-50 text-success-600 dark:bg-success-500/15', lien: '/institutions/societes' },
+      { titre: 'Comptoirs agréés', valeur: d.comptoirs.length, detail: 'enregistrés', icone: 'comptoir', couleur: 'bg-orange-50 text-orange-500 dark:bg-orange-500/15', lien: '/institutions/comptoire' },
+      { titre: 'Agences de comptoir', valeur: d.agences.length, detail: `${agencesActives} active(s)`, icone: 'site', couleur: 'bg-blue-light-50 text-blue-light-500 dark:bg-blue-light-500/15', lien: '/comptoirs/agences' },
     ];
   });
 
-  // --- Évolution sur 12 mois ---
+  // --- Enregistrements sur 12 mois ---
   private douzeMois = computed(() => {
     const d = new Date();
     return Array.from({ length: 12 }, (_, i) => {
@@ -116,76 +118,78 @@ export class TableauDeBordComponent {
   readonly graphiqueEvolution = computed<ApexOptions>(() => {
     this.versionCouleurs();
     const mois = this.douzeMois();
-    const d = this.donnees();
-    const parMois = (lignes: { date: string; kg: number }[]) =>
-      mois.map((m) => Math.round(lignes.filter((l) => (l.date ?? '').startsWith(m.cle)).reduce((t, l) => t + l.kg, 0)));
+    const inst = this.donnees().institutions;
+    const compter = (filtre: (i: Institution) => boolean) =>
+      mois.map((m) => inst.filter((i) => filtre(i) && (i.createdAt ?? '').startsWith(m.cle)).length);
+    const societe = (i: Institution) => /SOCIETE/i.test(i.institutionTypeCode ?? '');
     return {
       ...this.baseGraphique(),
       chart: { type: 'area', height: 310, toolbar: { show: false }, fontFamily: 'Outfit, sans-serif', background: 'transparent' },
       series: [
-        { name: 'Traité (kg)', data: parMois(d.traites.map((s) => ({ date: s.dateTraitement, kg: enKg(s.quantiteApresTraitement, s.uniteMesure) }))) },
-        { name: 'Reçu non traité (kg)', data: parMois(d.nonTraites.map((s) => ({ date: s.dateReception, kg: enKg(s.quantite, s.uniteMesure) }))) },
+        { name: 'Toutes les institutions', data: compter(() => true) },
+        { name: 'Sociétés minières', data: compter(societe) },
       ],
-      colors: [this.couleurCss('--color-brand-500'), this.couleurCss('--color-blue-light-400')],
+      colors: [this.couleurCss('--color-brand-500'), this.couleurCss('--color-brand-300')],
       stroke: { curve: 'smooth', width: 2 },
       fill: { type: 'gradient', gradient: { opacityFrom: 0.45, opacityTo: 0 } },
       dataLabels: { enabled: false },
       xaxis: { categories: mois.map((m) => m.nom), axisBorder: { show: false }, axisTicks: { show: false } },
-      yaxis: { labels: { formatter: (v: number) => v.toLocaleString('fr-FR') } },
+      yaxis: { labels: { formatter: (v: number) => Math.round(v).toLocaleString('fr-FR') } },
       legend: { position: 'top', horizontalAlign: 'left' },
-      tooltip: { theme: this.sombre() ? 'dark' : 'light', y: { formatter: (v: number) => `${v.toLocaleString('fr-FR')} kg` } },
+      tooltip: { theme: this.sombre() ? 'dark' : 'light' },
     };
   });
 
-  // --- Répartition par type de matériau ---
+  // --- Répartition par type ---
   readonly graphiqueRepartition = computed<ApexOptions>(() => {
     this.versionCouleurs();
+    const d = this.donnees();
+    const nomType = (id: number, code: string) => d.types.find((t) => t.id === id)?.name ?? code ?? 'Non précisé';
     const totaux = new Map<string, number>();
-    for (const s of this.donnees().traites) {
-      const t = s.typeMateriauTraite?.trim() || 'Non précisé';
-      totaux.set(t, (totaux.get(t) ?? 0) + enKg(s.quantiteApresTraitement, s.uniteMesure));
+    for (const i of d.institutions) {
+      const t = nomType(i.institutionTypeId, i.institutionTypeCode);
+      totaux.set(t, (totaux.get(t) ?? 0) + 1);
     }
     const entrees = [...totaux.entries()].sort((a, b) => b[1] - a[1]);
     return {
       ...this.baseGraphique(),
       chart: { type: 'donut', height: 310, fontFamily: 'Outfit, sans-serif', background: 'transparent' },
-      series: entrees.map((e) => Math.round(e[1])),
+      series: entrees.map((e) => e[1]),
       labels: entrees.map((e) => e[0]),
-      colors: ['--color-brand-500', '--color-blue-light-400', '--color-orange-400', '--color-success-500', '--color-warning-400', '--color-gray-400'].map((v) => this.couleurCss(v)),
+      colors: ['--color-brand-500', '--color-orange-400', '--color-blue-light-400', '--color-success-500', '--color-warning-400', '--color-gray-400'].map((v) => this.couleurCss(v)),
       legend: { position: 'bottom' },
       dataLabels: { enabled: false },
       stroke: { width: 0 },
-      plotOptions: { pie: { donut: { size: '70%', labels: { show: true, total: { show: true, label: 'Total (kg)', formatter: (w: { globals: { seriesTotals: number[] } }) => w.globals.seriesTotals.reduce((a, b) => a + b, 0).toLocaleString('fr-FR') } } } } },
-      tooltip: { y: { formatter: (v: number) => `${v.toLocaleString('fr-FR')} kg` } },
+      plotOptions: { pie: { donut: { size: '70%', labels: { show: true, total: { show: true, label: 'Total', formatter: (w: { globals: { seriesTotals: number[] } }) => w.globals.seriesTotals.reduce((a, b) => a + b, 0).toLocaleString('fr-FR') } } } } },
     };
   });
 
-  readonly repartitionVide = computed(() => this.donnees().traites.length === 0);
+  readonly repartitionVide = computed(() => this.donnees().institutions.length === 0);
 
-  // --- Dernières opérations ---
-  readonly dernieresOperations = computed<Operation[]>(() => {
+  // --- Dernières institutions enregistrées ---
+  readonly dernieres = computed(() => {
     const d = this.donnees();
-    const ops: Operation[] = [
-      ...d.traites.map((s) => ({ type: 'Traitement' as const, date: s.dateTraitement, quantiteKg: enKg(s.quantiteApresTraitement, s.uniteMesure), detail: s.typeMateriauTraite ?? '—', statut: s.status })),
-      ...d.nonTraites.map((s) => ({ type: 'Réception' as const, date: s.dateReception, quantiteKg: enKg(s.quantite, s.uniteMesure), detail: s.numeroLot ? `Lot ${s.numeroLot}` : '—', statut: s.status })),
-    ];
-    return ops.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, 6);
+    return [...d.institutions]
+      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+      .slice(0, 6)
+      .map((i) => ({ ...i, type: d.types.find((t) => t.id === i.institutionTypeId)?.name ?? i.institutionTypeCode }));
   });
 
   // --- Accès rapides (selon les permissions) ---
   readonly raccourcis = computed(() => {
     this.auth.user();
     return [
-      { titre: 'Enregistrer un site', route: '/sites/enregistrement', id: 'sites.enregistrement', icone: 'site' as NomIcone },
-      { titre: 'Réception d’échantillon', route: '/laboratoire/receptions', id: 'laboratoire.receptions', icone: 'laboratoire' as NomIcone },
-      { titre: 'Réception de stock', route: '/stocks/non-traites', id: 'stocks.non-traites', icone: 'stock' as NomIcone },
-      { titre: 'Certificat d’export', route: '/exports/certificats', id: 'exports.certificats', icone: 'export' as NomIcone },
-      { titre: 'Carte du cadastre', route: '/cadastre/carte', id: 'cadastre.carte', icone: 'carte' as NomIcone },
+      { titre: 'Sociétés minières', route: '/institutions/societes', id: 'institutions.societes', icone: 'pioche' as NomIcone },
+      { titre: 'Comptoirs agréés', route: '/institutions/comptoire', id: 'institutions.comptoirs', icone: 'comptoir' as NomIcone },
+      { titre: 'Agences', route: '/comptoirs/agences', id: 'comptoirs.agences', icone: 'site' as NomIcone },
+      { titre: 'Demandes de permis', route: '/comptoirs/demandes-permis', id: 'comptoirs.demandes-permis', icone: 'document' as NomIcone },
+      { titre: 'Ministères', route: '/institutions/ministere', id: 'institutions.ministere', icone: 'institution' as NomIcone },
       { titre: 'Utilisateurs', route: '/administration/utilisateurs', id: 'administration.utilisateurs', icone: 'utilisateurs' as NomIcone },
     ].filter((r) => this.auth.aLaPermission(permissionDe(r.id)));
   });
 
-  formatDate(d: string) {
+  formatDate(d: string | null) {
+    if (!d) return '—';
     const date = new Date(d);
     return isNaN(date.getTime()) ? d : date.toLocaleDateString('fr-FR');
   }
@@ -201,6 +205,6 @@ export class TableauDeBordComponent {
   }
 
   private couleurCss(variable: string): string {
-    return getComputedStyle(document.documentElement).getPropertyValue(variable).trim() || '#465fff';
+    return getComputedStyle(document.documentElement).getPropertyValue(variable).trim() || '#0b520b';
   }
 }
