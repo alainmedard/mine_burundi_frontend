@@ -1,0 +1,10 @@
+{
+  "/api/v1/geo-versions": { "target": "http://localhost:8084", "secure": false, "changeOrigin": true },
+  "/api/v1/provinces": { "target": "http://localhost:8084", "secure": false, "changeOrigin": true },
+  "/api/v1/communes": { "target": "http://localhost:8084", "secure": false, "changeOrigin": true },
+  "/api/v1/zones": { "target": "http://localhost:8084", "secure": false, "changeOrigin": true },
+  "/api/v1/collines": { "target": "http://localhost:8084", "secure": false, "changeOrigin": true },
+  "/api/v1/antennas": { "target": "http://localhost:8084", "secure": false, "changeOrigin": true },
+  "/api/v1/locations": { "target": "http://localhost:8084", "secure": false, "changeOrigin": true },
+  "/api": { "target": "http://localhost:8080", "secure": false, "changeOrigin": true }
+}

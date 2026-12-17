@@ -13,6 +13,10 @@ import { AppLayoutComponent } from './layout/shell/app-layout/app-layout.compone
 
 type Chargeur = () => Promise<Type<unknown>>;
 
+const institutions = () => import('./pages/institutions/institutions.pages');
+const comptoirs = () => import('./pages/comptoirs/comptoirs.pages');
+const referentiels = () => import('./pages/referentiels/referentiels.pages');
+
 /** route du menu -> composant (chargé à la demande) */
 const PAGES_IMPLEMENTEES: Record<string, Chargeur> = {
   'tableau-de-bord': () => import('./pages/tableau-de-bord/tableau-de-bord.component').then((m) => m.TableauDeBordComponent),
@@ -28,11 +32,25 @@ const PAGES_IMPLEMENTEES: Record<string, Chargeur> = {
   'administration/utilisateurs': () => import('./pages/utilisateurs/utilisateurs.component').then((m) => m.UtilisateursComponent),
   'administration/roles': () => import('./pages/roles/roles.component').then((m) => m.RolesComponent),
   'administration/permissions': () => import('./pages/permissions/permissions.component').then((m) => m.PermissionsComponent),
-  'institutions/societes': () => import('./pages/societe-miniere/societe-miniere.component').then((m) => m.SocieteMiniereComponent),
-  // Référentiels
-  'referentiels/provinces': () => import('./pages/provinces/provinces.component').then((m) => m.ProvincesComponent),
-  'referentiels/communes': () => import('./pages/commune/commune.component').then((m) => m.CommuneComponent),
-  'referentiels/quartiers': () => import('./pages/quartiers/quartiers.component').then((m) => m.QuartiersComponent),
+  // Institutions (institution-service)
+  'institutions/liste': () => institutions().then((m) => m.InstitutionsPage),
+  'institutions/ministere': () => institutions().then((m) => m.AdministrationsPage),
+  'institutions/societes': () => institutions().then((m) => m.SocietesPage),
+  'institutions/comptoire': () => institutions().then((m) => m.ComptoirsAgreesPage),
+  // Comptoirs (institution-service)
+  'comptoirs/demandes-permis': () => comptoirs().then((m) => m.DemandesPermisPage),
+  'comptoirs/extensions': () => comptoirs().then((m) => m.ExtensionsPage),
+  'comptoirs/agences': () => comptoirs().then((m) => m.AgencesPage),
+  'comptoirs/gerants': () => comptoirs().then((m) => m.GerantsPage),
+  // Référentiels (geo-service + institution-service)
+  'referentiels/provinces': () => referentiels().then((m) => m.ProvincesPage),
+  'referentiels/communes': () => referentiels().then((m) => m.CommunesPage),
+  'referentiels/zones': () => referentiels().then((m) => m.ZonesPage),
+  'referentiels/collines': () => referentiels().then((m) => m.CollinesPage),
+  'referentiels/antennes': () => referentiels().then((m) => m.AntennesPage),
+  'referentiels/versions': () => referentiels().then((m) => m.VersionsGeoPage),
+  'referentiels/TypesInstitution': () => referentiels().then((m) => m.TypesInstitutionPage),
+  'referentiels/FormesJuridiques': () => referentiels().then((m) => m.FormesJuridiquesPage),
 };
 
 const enConstruction: Chargeur = () =>

@@ -6,8 +6,12 @@ export const environment = {
   appName: 'OBM',
   appFullName: 'Système de gestion du secteur minier',
 
-  /** Adresse de l'API Spring Boot */
-  apiUrl: 'http://localhost:8080/api/v1',
+  /**
+   * Adresse de l'API (backend sngmc). Chemin relatif : en développement,
+   * proxy.conf.json envoie /api vers l'api-gateway (8080) et les
+   * ressources géographiques vers geo-service (8084). Pas de souci de CORS.
+   */
+  apiUrl: '/api/v1',
 
   /**
    * 'demo' : pas encore de connexion côté backend. N'importe quel identifiant

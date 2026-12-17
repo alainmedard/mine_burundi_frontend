@@ -57,7 +57,7 @@ export const NAVIGATION: NavSection[] = [
       {
         id: 'recherche',
         titre: 'Recherche',
-        icone: 'recherche',
+        icone: 'pioche',
         enfants: [
           { id: 'recherche.demandes', titre: 'Demandes de périmètres', route: 'recherche/demandes', description: 'Demandes de permis de recherche sur un périmètre.', prevu: ['Dépôt de la demande et des pièces', 'Suivi des étapes et décisions'] },
           { id: 'recherche.resultats', titre: 'Résultats de recherche', route: 'recherche/resultats', description: 'Résultats déposés par les titulaires de permis.' },
@@ -137,6 +137,8 @@ export const NAVIGATION: NavSection[] = [
         enfants: [
           { id: 'comptoirs.demandes-permis', titre: 'Demandes de permis', route: 'comptoirs/demandes-permis' },
           { id: 'comptoirs.extensions', titre: 'Extensions de comptoirs', route: 'comptoirs/extensions' },
+          { id: 'comptoirs.agences', titre: 'Agences', route: 'comptoirs/agences', motsCles: ["point d'achat"] },
+          { id: 'comptoirs.gerants', titre: 'Gérants', route: 'comptoirs/gerants', motsCles: ['manager', 'responsable'] },
         ],
       },
       {
@@ -176,8 +178,11 @@ export const NAVIGATION: NavSection[] = [
         titre: 'Institutions',
         icone: 'institution',
         enfants: [
-          { id: 'institutions.liste', titre: 'Institutions', route: 'institutions/liste', description: 'OMB, sociétés, coopératives, comptoirs...', motsCles: ['coopérative'] },
-          { id: 'institutions.societes', titre: 'Sociétés minières', route: 'institutions/societes', motsCles: ['entreprise'] },
+          { id: 'institutions.liste', titre: "Vue d'ensemble", route: 'institutions/liste', description: 'OMB, sociétés, coopératives, comptoirs...', motsCles: ['coopérative'] },
+          { id: 'institutions.ministere', titre: 'Ministères & administrations', route: 'institutions/ministere', motsCles: ['ministere'] },
+
+          { id: 'institutions.societes', titre: 'Sociétés minières', route: 'institutions/societes', motsCles: ['entreprise'] }, 
+          { id: 'institutions.comptoirs', titre: 'Comptoirs agréés', route: 'institutions/comptoire', motsCles: ['comptoire'] },
         ],
       },
       {
@@ -187,8 +192,13 @@ export const NAVIGATION: NavSection[] = [
         enfants: [
           { id: 'referentiels.provinces', titre: 'Provinces', route: 'referentiels/provinces' },
           { id: 'referentiels.communes', titre: 'Communes', route: 'referentiels/communes' },
-          { id: 'referentiels.quartiers', titre: 'Quartiers', route: 'referentiels/quartiers', motsCles: ['colline', 'zone'] },
+          { id: 'referentiels.zones', titre: 'Zones', route: 'referentiels/zones' },
+          { id: 'referentiels.collines', titre: 'Collines', route: 'referentiels/collines', motsCles: ['quartier'] },
+          { id: 'referentiels.antennes', titre: 'Antennes', route: 'referentiels/antennes' },
+          { id: 'referentiels.versions', titre: 'Versions géographiques', route: 'referentiels/versions', motsCles: ['découpage'] },
           { id: 'referentiels.ressources', titre: 'Ressources', route: 'referentiels/ressources' },
+          { id: 'referentiels.TypesInstitution', titre: "Types d'institution", route: 'referentiels/TypesInstitution' },
+          { id: 'referentiels.FormesJuridiques', titre: "Formes Juridiques", route: 'referentiels/FormesJuridiques' },
         ],
       },
     ],

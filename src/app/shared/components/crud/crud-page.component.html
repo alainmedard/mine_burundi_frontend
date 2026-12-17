@@ -1,0 +1,198 @@
+<!-- ===== En-tête ===== -->
+@if (!integre()) {
+  <app-page-header [titre]="config().titre" [sousTitre]="config().sousTitre ?? ''" [chemin]="config().chemin ?? []">
+    @if (config().boutonAjouter !== false && peut('creer')) {
+      <button actions type="button" (click)="ouvrirAjout()"
+              class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600">
+        <app-icone nom="plus" class="size-5" /> {{ config().boutonAjouter ?? 'Ajouter' }}
+      </button>
+    }
+  </app-page-header>
+}
+
+<!-- ===== Tableau ===== -->
+<app-data-table [donnees]="lignesAffichees()" [colonnes]="colonnes()" [chargement]="chargement()"
+                [identifiant]="identifiant" [nomExport]="config().titre"
+                [texteVide]="config().texteVide ?? 'Aucun élément pour le moment.'">
+  <!-- Filtres + bouton Ajouter (mode intégré) -->
+  <div outils class="flex flex-wrap items-center gap-2">
+    @for (f of config().filtres ?? []; track f.cle) {
+      <select [attr.aria-label]="f.libelle" (change)="changerFiltre(f.cle, $any($event.target).value)"
+              class="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+        <option value="">{{ f.libelle }} : tous</option>
+        @for (o of optionsFiltre(f.cle, f.champ, f.options); track $index) {
+          <option [value]="o.valeur">{{ o.libelle }}</option>
+        }
+      </select>
+    }
+    @if (integre() && config().boutonAjouter !== false && peut('creer')) {
+      <button type="button" (click)="ouvrirAjout()"
+              class="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-500 px-3 text-sm font-medium text-white hover:bg-brand-600">
+        <app-icone nom="plus" class="size-4" /> {{ config().boutonAjouter ?? 'Ajouter' }}
+      </button>
+    }
+  </div>
+
+  <!-- Badge Actif / Inactif -->
+  <ng-template [appCellule]="champActif()" let-l>
+    @if (l[champActif()]) {
+      <span class="rounded-full bg-success-50 px-2.5 py-1 text-xs font-medium text-success-700 dark:bg-success-500/15 dark:text-success-400">Actif</span>
+    } @else {
+      <span class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 dark:bg-white/5 dark:text-gray-400">Inactif</span>
+    }
+  </ng-template>
+
+  <!-- Boutons de la ligne -->
+  <ng-template appActions let-l>
+    <div class="flex items-center justify-end gap-1">
+      @for (sl of config().sousListes ?? []; track sl.titre) {
+        <button type="button" (click)="ouvrirSousListe(sl, l)" [title]="sl.titre" [attr.aria-label]="sl.titre"
+                class="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-brand-500 dark:text-gray-400 dark:hover:bg-white/5">
+          <app-icone [nom]="icone(sl.icone)" class="size-[18px]" />
+        </button>
+      }
+      @if (peut('modifier')) {
+        <button type="button" (click)="ouvrirModification(l)" title="Modifier" aria-label="Modifier"
+                class="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-brand-500 dark:text-gray-400 dark:hover:bg-white/5">
+          <app-icone nom="crayon" class="size-[18px]" />
+        </button>
+        @if (config().champActif) {
+          <button type="button" (click)="basculerActif(l)" [title]="l[champActif()] ? 'Désactiver' : 'Activer'"
+                  [attr.aria-label]="l[champActif()] ? 'Désactiver' : 'Activer'"
+                  class="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-warning-500 dark:text-gray-400 dark:hover:bg-white/5">
+            <app-icone [nom]="l[champActif()] ? 'fermer' : 'coche'" class="size-[18px]" />
+          </button>
+        }
+      }
+      @if (peut('supprimer')) {
+        <button type="button" (click)="supprimer(l)" title="Supprimer" aria-label="Supprimer"
+                class="rounded-lg p-2 text-gray-500 hover:bg-error-50 hover:text-error-500 dark:text-gray-400 dark:hover:bg-error-500/10">
+          <app-icone nom="corbeille" class="size-[18px]" />
+        </button>
+      }
+    </div>
+  </ng-template>
+</app-data-table>
+
+<!-- ===== Formulaire (fenêtre) ===== -->
+@if (formulaireOuvert()) {
+  <div class="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4" (click)="fermer()">
+    <form (ngSubmit)="enregistrer()" (click)="$event.stopPropagation()" novalidate
+          class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-theme-xl dark:bg-gray-900">
+      <div class="mb-5 flex items-start justify-between gap-4">
+        <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+          {{ existant() ? 'Modifier' : 'Ajouter' }} {{ config().nomElement }}
+        </h3>
+        <button type="button" (click)="fermer()" aria-label="Fermer"
+                class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/5 dark:hover:text-gray-200">
+          <app-icone nom="fermer" class="size-5" />
+        </button>
+      </div>
+
+      @if (erreur()) {
+        <div class="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-700 dark:bg-error-500/15 dark:text-error-400" role="alert">{{ erreur() }}</div>
+      }
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        @for (c of config().champs; track c.cle) {
+          @if (c.section) {
+            <h4 class="mt-2 border-b border-gray-100 pb-2 text-sm font-semibold text-gray-700 sm:col-span-2 dark:border-gray-800 dark:text-gray-300">{{ c.section }}</h4>
+          }
+
+          @switch (c.type) {
+            @case ('case') {
+              <label class="flex items-center gap-3 text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">
+                <input type="checkbox" [name]="c.cle" [(ngModel)]="valeurs[c.cle]" [disabled]="verrouille(c)"
+                       class="size-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500 dark:border-gray-700" />
+                {{ c.libelle }}
+              </label>
+            }
+            @case ('localisation') {
+              <div class="grid grid-cols-2 gap-4 sm:col-span-2 sm:grid-cols-4">
+                @for (f of champsLocalisation; track f.cle) {
+                  <div>
+                    <label [for]="c.cle + f.cle" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">{{ f.libelle }}</label>
+                    <input [id]="c.cle + f.cle" type="number" step="any" [name]="c.cle + f.cle" [placeholder]="f.aide"
+                           [(ngModel)]="valeurs[cleLoc(c)][f.cle]"
+                           class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+                  </div>
+                }
+              </div>
+              @if (c.aide) {
+                <p class="-mt-2 text-xs text-gray-500 sm:col-span-2 dark:text-gray-400">{{ c.aide }}</p>
+              }
+            }
+            @default {
+              <div [class]="c.large || c.type === 'zone' ? 'sm:col-span-2' : ''">
+                <label [for]="c.cle" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
+                  {{ c.libelle }} @if (c.requis) { <span class="text-error-500">*</span> }
+                </label>
+
+                @if (c.type === 'liste') {
+                  <select [id]="c.cle" [name]="c.cle" [(ngModel)]="valeurs[c.cle]" [disabled]="verrouille(c)"
+                          class="h-11 w-full rounded-lg border bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden disabled:opacity-60 dark:bg-gray-900 dark:text-white/90"
+                          [class]="erreursChamps()[c.cle] ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'">
+                    <option [ngValue]="null">— Choisir —</option>
+                    @for (o of optionsDe(c.cle); track $index) {
+                      <option [ngValue]="o.valeur">{{ o.libelle }}</option>
+                    }
+                  </select>
+                } @else if (c.type === 'zone') {
+                  <textarea [id]="c.cle" [name]="c.cle" rows="3" [(ngModel)]="valeurs[c.cle]" [placeholder]="c.placeholder ?? ''"
+                            [attr.maxlength]="c.max ?? null" [disabled]="verrouille(c)"
+                            class="w-full rounded-lg border bg-transparent px-3 py-2.5 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:text-white/90"
+                            [class]="erreursChamps()[c.cle] ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"></textarea>
+                } @else {
+                  <input [id]="c.cle" [name]="c.cle" [(ngModel)]="valeurs[c.cle]" [placeholder]="c.placeholder ?? ''"
+                         [type]="c.type === 'nombre' ? 'number' : c.type === 'texte' ? 'text' : c.type"
+                         [attr.maxlength]="c.max ?? null" [disabled]="verrouille(c)"
+                         class="h-11 w-full rounded-lg border bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden disabled:opacity-60 dark:text-white/90"
+                         [class]="erreursChamps()[c.cle] ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'" />
+                }
+
+                @if (erreursChamps()[c.cle]) {
+                  <p class="mt-1 text-xs text-error-500">{{ erreursChamps()[c.cle] }}</p>
+                } @else if (c.aide) {
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ c.aide }}</p>
+                }
+              </div>
+            }
+          }
+        }
+      </div>
+
+      <div class="mt-6 flex justify-end gap-3">
+        <button type="button" (click)="fermer()"
+                class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">
+          Annuler
+        </button>
+        <button type="submit" [disabled]="enregistrement()"
+                class="rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-60">
+          {{ enregistrement() ? 'Enregistrement...' : 'Enregistrer' }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- ===== Liste liée (ex. actionnaires) ===== -->
+@if (sousListe(); as s) {
+  <div class="fixed inset-0 z-[99998] flex items-center justify-center bg-black/50 p-4" (click)="sousListe.set(null)">
+    <div (click)="$event.stopPropagation()"
+         class="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-gray-50 p-6 shadow-theme-xl dark:bg-gray-950">
+      <div class="mb-4 flex items-start justify-between gap-4">
+        <div>
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ s.config.titre }}</h3>
+          @if (s.config.sousTitre) {
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{ s.config.sousTitre }}</p>
+          }
+        </div>
+        <button type="button" (click)="sousListe.set(null)" aria-label="Fermer"
+                class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/5 dark:hover:text-gray-200">
+          <app-icone nom="fermer" class="size-5" />
+        </button>
+      </div>
+      <app-crud-page [config]="s.config" [integre]="true" [permissionBase]="base()" />
+    </div>
+  </div>
+}
